@@ -65,3 +65,23 @@ export const canvasSupported = () => {
     return false;
   }
 };
+
+type NetworkInformation = { saveData?: boolean; effectiveType?: string };
+
+/**
+ * Why the home page should skip the 3D journey on this visit, or null to use it.
+ * Data Saver, 2G-class connections and very low-memory or low-core devices get the
+ * static page, which never downloads Three.js.
+ */
+export function lightHomeReason(): string | null {
+  if (typeof navigator === 'undefined') return null;
+  const nav = navigator as Navigator & { connection?: NetworkInformation; deviceMemory?: number };
+  const connection = nav.connection;
+  if (connection?.saveData) return 'Lighter page because Data Saver is on';
+  if (connection?.effectiveType === 'slow-2g' || connection?.effectiveType === '2g') return 'Lighter page for your connection';
+  if ((nav.deviceMemory ?? 8) <= 2 || (nav.hardwareConcurrency ?? 8) <= 2) return 'Lighter page for this device';
+  return null;
+}
+
+/** Touch-first devices: no hover, momentum scrolling, fingers instead of a cursor. */
+export const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;

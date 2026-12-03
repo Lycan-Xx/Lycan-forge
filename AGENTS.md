@@ -36,9 +36,11 @@ npm run build
 ## Architecture map
 
 - `src/App.tsx`: router and shared non-home chrome.
-- `src/pages/Home.tsx`: owns WebGL detection, reduced-motion fallback, canvas setup, project selection, and route navigation from the canvas.
+- `src/pages/Home.tsx`: owns `activeProjectId`, the light-first loading decision (`lightHomeReason()`, reduced motion, WebGL) and route navigation from the canvas. It renders the light DOM page first and lazy-loads the 3D chunk.
+- `src/components/home3D/HomeExperience.tsx`: the lazy 3D chunk (Canvas, `PerformanceMonitor`, `ScrollControls`, Scene, overlay). Everything that imports Three.js must stay behind this chunk.
 - `src/components/canvas/Scene.tsx`: all R3F scene objects and per-frame behavior: the chapter-posed "forge" slab sculpture (`createForgePoses`, `resolveForgeKeyframes`) and the client-work card track (`updateTrackLayout`).
-- `src/components/home3D/HtmlOverlay.tsx`: accessible DOM content laid over the scroll-controlled canvas.
+- `src/components/home3D/HomeJourney.tsx`: the chapter content (`Journey`), project heading/details and the light page (`StaticOverlay`). Must not import three, R3F or Drei.
+- `src/components/home3D/HtmlOverlay.tsx`: the scroll-only wrapper around `Journey` inside `<Scroll html>` (pinned stage, chapter rail, focus guard, touch scroll-snap anchors).
 - `src/config/animationConfig.ts`: derived scroll layout (`SCROLL_LAYOUT`), scroll ranges and shared animation configuration.
 - `src/utils/gallerySequence.ts`: pure scroll-to-project sequence math shared by the scene and overlay.
 - `src/utils/galleryBand.ts`: the free band (between stage heading and details panel) measured by the overlay and read by the scene to size the mobile card. A plain module object, because the overlay and canvas are separate React roots.
@@ -73,23 +75,25 @@ The home page is one `ScrollControls` journey. Its length is **derived**, not ha
 - Desktop: DOM column pinned on the left (title, details, numbered buttons); 3D cards ride a vertical track on the right and slide up one at a time. Pointer tilt applies to the focused card only; hover does **not** change the selection; click opens `/work/:id`.
 - Mobile: title pinned at top, details panel at the bottom, the card crossfades with a short slide in the band between them. No essential action depends on hover.
 - Numbered buttons scroll to that project (they do not just highlight it). They are real buttons with `aria-pressed`; the focused project always has a normal link.
-- Reduced motion or unavailable WebGL: render `HtmlOverlay variant="static"`, a DOM version using native `position: sticky` and plain images. Same selection logic, no canvas.
+- Mobile cards slide sideways one at a time and are not clickable (the details panel holds the links); they do not float. Coarse pointers get proximity scroll-snap anchors at each chapter and project step.
+- The details panel stacks every project in one grid cell (inactive ones `invisible` + `inert`), so its height never changes between projects. Do not go back to rendering only the active project: the height change resized the card and caused the shaking.
+- Light page (`StaticOverlay`): shown first to everyone, and permanently for reduced motion, no WebGL, Data Saver, 2G-class connections and very low-end devices. Native `position: sticky`, plain images, same selection logic, no canvas. The 3D page replaces it only if the visitor has not scrolled yet.
 
 ## Important rendering rules
 
 - Keep `Canvas` on `frameloop="demand"`. Any animation that must continue must call `state.invalidate()` only while it is visible or moving.
-- Keep device pixel ratio capped for mobile performance. The current effective cap is 1.5 in `Home.tsx`.
+- Keep device pixel ratio capped for mobile performance. The current effective cap is 1.5 in `HomeExperience.tsx`, dropping to 1 when `PerformanceMonitor` reports a decline.
 - Avoid full-screen postprocessing, dense particles, shadows, and continuous decorative animation unless profiling proves the cost acceptable on mobile.
 - Use delta-time damping (`maath/easing` or `THREE.MathUtils.damp`) instead of frame-dependent interpolation.
 - Dispose or unmount new geometries, materials, textures, listeners, and timers correctly.
-- Keep image delivery transformed through Cloudinary (`f_auto,q_auto,w_1000`) unless a specific view needs another size.
+- Use `imageVariant()` / `imageSrcSet()` from `constants.ts` for project images (Cloudinary `w_` swap, or the local `-640.jpg` / `-960.jpg` files). After adding a screenshot to `public/projects`, run `python scripts/make-image-variants.py`.
 - Treat console errors, infinite `useFrame` invalidation, and idle GPU work as regressions.
 
 ## Scroll layer warning: CSS `sticky` does not work inside `<Scroll html>`
 
 Drei renders `<Scroll html>` into an `overflow: hidden` container and moves the whole layer with `translate3d(0, -offset * (pages - 1) * height)` every frame. Nothing in it scrolls natively, so `position: sticky` has no effect. The project stage is pinned by counter-translating it by the pinned distance (`ScrollProjectSpace` in `HtmlOverlay.tsx`). Related rules:
 
-- Inside the scroll variant a page must be `h-full` (= the canvas height Drei scrolls by), never `h-screen`, or mobile browser toolbars make DOM and 3D drift apart. The static variant uses `h-screen` because it lives in normal document flow.
+- Inside the scroll variant a page must be `h-full` (= the canvas height Drei scrolls by), never `h-screen`, or mobile browser toolbars make DOM and 3D drift apart. The light page uses `svh` units because it lives in normal document flow.
 - Native `scrollTop` maps onto the 0..1 offset over `scrollHeight - clientHeight`, which is one page longer than `pages - 1`. To jump to a position, convert through the offset (see `scrollToProject`), never `page * clientHeight`.
 - `useFrame`, `useThree` and `useScroll` work inside `<Scroll html>` because Drei forwards R3F's context into that root.
 - The layer lives in Drei's `overflow: hidden` wrapper (`scroll.fixed`). Focusing an off-screen element makes the browser scroll that wrapper and misalign DOM and canvas. `ScrollOverlay` resets it and jumps the real scroll to a resting point instead; keep that guard if you restructure the overlay, and never call `scrollIntoView` on elements inside the layer.
@@ -115,7 +119,7 @@ The current palette lives in `src/index.css`:
 
 The intended qualities are clean, calm, practical, image-led, and lightly tactile. Favor large editorial type, rounded cream panels, thin quiet borders, compact eyebrow labels, generous spacing, and restrained motion. Avoid neon sci-fi styling, glass-heavy interfaces, star fields, excessive gradients, and visual noise.
 
-Reuse `.editorial-panel`, `.eyebrow`, `.cta-pill`, and `.ghost-pill` before introducing new equivalents. Maintain at least 44px touch targets on mobile.
+Reuse `.editorial-panel`, `.eyebrow`, `.cta-pill`, `.ghost-pill` (add `.pill-sm` for compact contexts) and the `Wordmark` component before introducing new equivalents. Arrow convention: `→` for internal links, `↗` for external ones. Maintain at least 44px touch targets on mobile. On `/work`, only the title and the "Case study" button open a project on touch screens (the whole card is a link on desktop only), so a scroll gesture never opens one by accident.
 
 ## Data and routing invariants
 

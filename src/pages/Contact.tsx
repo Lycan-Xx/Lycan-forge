@@ -134,7 +134,7 @@ export default function Contact() {
             Let's talk about<br />what you're building.
           </h1>
           <p className="text-text-secondary max-w-md">
-            Three quick questions, then your details. We reply within 24 hours and send a written proposal within 48.
+            Three quick questions, then your details. We reply within 24 hours to book a short call, then send a written proposal within 48 hours of it.
           </p>
           <p className="text-sm text-text-secondary">
             Prefer to chat?{' '}

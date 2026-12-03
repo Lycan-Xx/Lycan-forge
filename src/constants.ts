@@ -41,6 +41,27 @@ export function whatsappLink(message = "Hi LycanForge, I'd like to discuss a pro
 const cloudinary = (path: string, width = 1000) =>
   `https://res.cloudinary.com/cloudinary-lycan-xx/image/upload/f_auto,q_auto,w_${width}/${path}`;
 
+/** Widths that have pre-built copies of local screenshots (scripts/make-image-variants.py). */
+export const IMAGE_WIDTHS = [640, 960] as const;
+
+/**
+ * A smaller copy of a project image: Cloudinary resizes on request, local screenshots
+ * under /projects/ have -640 and -960 copies. Other URLs are returned unchanged.
+ */
+export function imageVariant(src: string, width: (typeof IMAGE_WIDTHS)[number]) {
+  if (src.includes('res.cloudinary.com')) return src.replace(/w_\d+/, `w_${width}`);
+  if (src.startsWith('/projects/') && src.endsWith('.jpg')) return src.replace(/\.jpg$/, `-${width}.jpg`);
+  return src;
+}
+
+/** `srcset` covering the small copies plus the original, for responsive <img>. */
+export function imageSrcSet(src: string) {
+  if (imageVariant(src, 640) === src) return undefined;
+  // Local screenshots are 1440 px wide; Cloudinary URLs say their width (w_1000, w_1400…).
+  const originalWidth = Number(/w_(\d+)/.exec(src)?.[1] ?? 1440);
+  return [...IMAGE_WIDTHS.map((width) => `${imageVariant(src, width)} ${width}w`), `${src} ${originalWidth}w`].join(', ');
+}
+
 export type ProjectKind = 'client' | 'product';
 export type ProjectStatus = 'live' | 'in-development';
 
@@ -455,7 +476,7 @@ export const PROCESS_STEPS = [
   {
     number: '01',
     name: 'Brief & Scope',
-    description: 'You explain the need. We ask the right questions and send a written proposal within 48 hours.'
+    description: 'You explain the need. On a short call we ask the right questions, then send a written proposal within 48 hours of it.'
   },
   {
     number: '02',

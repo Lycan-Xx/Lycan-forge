@@ -12,8 +12,9 @@ const clamp01 = (value: number) => clamp(value, 0, 1);
 
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-/** Fraction of each project step spent holding still at either end ("settle"). */
-const DWELL = 0.16;
+/** Fraction of each project step spent holding still at either end ("settle"). Kept short:
+ *  a long hold makes the first part of every swipe feel dead. */
+const DWELL = 0.08;
 
 /** Card position within one step: holds, glides, holds. 0..1 -> 0..1 */
 export function dwellEase(t: number): number {

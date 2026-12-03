@@ -58,12 +58,24 @@
     @apply bg-accent border-accent text-bg-surface;
   }
 
+  /* One button shape everywhere: same height, padding, type and arrow spacing.
+     Arrows: → for pages on this site, ↗ for links that open another site. */
+  .cta-pill,
+  .ghost-pill {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-6 py-3 font-sans text-[15px] font-medium leading-none transition-colors;
+  }
+
   .cta-pill {
-    @apply bg-accent text-bg-surface rounded-full px-6.5 py-3 font-sans font-medium hover:bg-accent-dim transition-colors;
+    @apply border-transparent bg-accent text-bg-surface hover:bg-accent-dim;
   }
 
   .ghost-pill {
-    @apply border border-text-primary/25 text-text-primary rounded-full px-6.5 py-3 font-sans font-medium hover:border-accent hover:bg-bg-surface/50 transition-all;
+    @apply border-text-primary/25 text-text-primary hover:border-accent hover:bg-bg-surface/60;
+  }
+
+  /* Compact size for buttons inside panels and the mobile header. */
+  .pill-sm {
+    @apply px-4 py-2.5 text-sm;
   }
 
   .nav-pill:focus-visible,

@@ -58,8 +58,8 @@ export default function Services() {
           Not sure which service fits? Tell us what you are trying to solve. We will tell you honestly what makes sense,
           and what does not.
         </p>
-        <Link to="/contact" className="cta-pill inline-block">
-          Start a conversation →
+        <Link to="/contact" className="cta-pill">
+          Start a conversation <span aria-hidden="true">→</span>
         </Link>
       </div>
     </motion.div>

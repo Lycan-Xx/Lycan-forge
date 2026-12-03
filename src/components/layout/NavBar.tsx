@@ -5,6 +5,7 @@ import { cn } from '../../lib/utils';
 import { Icon } from '@iconify/react';
 import { SITE, whatsappLink } from '../../constants';
 import { useStore } from '../../store/useStore';
+import Wordmark from './Wordmark';
 
 const navLinks = [
   { name: 'Work', path: '/work' },
@@ -49,14 +50,35 @@ export default function NavBar() {
       )}
     >
       <div className="mx-auto flex max-w-[1180px] items-center justify-between px-5 lg:px-10">
+        {/* The wordmark is the way home. Away from the home page it carries a small back arrow
+            (and a "Home" label on hover) so that is obvious, and it sits on a capsule once the
+            page scrolls so it stays readable over content. */}
         <Link
           to="/"
+          aria-label={isHome ? 'LycanForge' : 'LycanForge: back to the home page'}
           className={cn(
-            'pointer-events-auto group rounded-full font-display text-xl font-medium tracking-tight text-text-primary',
-            isHome && 'bg-bg-surface/70 px-3 py-1.5 backdrop-blur-md md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none',
+            'pointer-events-auto group flex min-h-11 items-center gap-2 rounded-full border transition-all duration-300',
+            scrolled
+              ? 'border-bg-border bg-bg-surface/95 py-1.5 pl-2 pr-4 shadow-[0_12px_36px_rgba(34,42,28,0.08)] backdrop-blur-xl'
+              : 'border-transparent py-1.5 pl-0 pr-0',
+            isHome && !scrolled && 'pl-0',
           )}
         >
-          Lycan<span className="text-accent transition-opacity group-hover:opacity-60">Forge</span>
+          {!isHome && (
+            <span
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-bg-border bg-bg-raised text-sm text-text-secondary transition-transform group-hover:-translate-x-0.5"
+              aria-hidden="true"
+            >
+              ←
+            </span>
+          )}
+          {isHome && scrolled && <span className="w-1" aria-hidden="true" />}
+          <Wordmark />
+          {!isHome && (
+            <span className="hidden text-xs text-text-muted opacity-0 transition-opacity group-hover:opacity-100 lg:inline" aria-hidden="true">
+              Home
+            </span>
+          )}
         </Link>
 
         {/* Desktop navigation */}
@@ -64,11 +86,12 @@ export default function NavBar() {
           <motion.div
             initial={false}
             animate={{ opacity: scrolled ? 1 : 0, scale: scrolled ? 1 : 0.95 }}
-            className="absolute inset-x-[-12px] inset-y-[-8px] -z-10 rounded-full border border-bg-border bg-bg-surface/85 shadow-[0_12px_36px_rgba(34,42,28,0.08)] backdrop-blur-xl"
+            className="absolute inset-x-[-12px] inset-y-[-8px] -z-10 rounded-full border border-bg-border bg-bg-surface/95 shadow-[0_12px_36px_rgba(34,42,28,0.08)] backdrop-blur-xl"
           />
-          <ul className="flex items-center">
-            {navLinks.map((link, idx) => (
-              <li key={link.path} className="flex items-center">
+          {/* Separate pills at the top of the page; on scroll they close up into one bar. */}
+          <ul className={cn('flex items-center transition-[gap] duration-300', scrolled ? 'gap-0.5' : 'gap-2')}>
+            {navLinks.map((link) => (
+              <li key={link.path}>
                 <NavLink
                   to={link.path}
                   className={({ isActive }) =>
@@ -77,23 +100,20 @@ export default function NavBar() {
                 >
                   {link.name}
                 </NavLink>
-                {idx < navLinks.length - 1 && (
-                  <motion.div animate={{ opacity: scrolled ? 0 : 1 }} className="h-[1px] w-6 shrink-0 bg-bg-border" />
-                )}
               </li>
             ))}
           </ul>
         </nav>
 
         <div className="pointer-events-auto hidden md:block">
-          <Link to="/contact" className="cta-pill text-sm">
-            Start a project →
+          <Link to="/contact" className="cta-pill pill-sm">
+            Start a project <span aria-hidden="true">→</span>
           </Link>
         </div>
 
         {/* Mobile: a direct call to action plus the menu */}
         <div className="pointer-events-auto flex items-center gap-2 md:hidden">
-          <Link to="/contact" className="cta-pill flex items-center px-4 py-2.5 text-sm">
+          <Link to="/contact" className="cta-pill pill-sm">
             Start a project
           </Link>
           <button
@@ -123,8 +143,8 @@ export default function NavBar() {
             className="pointer-events-auto fixed inset-0 z-50 flex flex-col bg-bg-base p-6"
           >
             <div className="mb-12 flex items-center justify-between">
-              <Link to="/" onClick={() => setMobileMenuOpen(false)} className="font-display text-xl font-medium text-text-primary">
-                LycanForge
+              <Link to="/" onClick={() => setMobileMenuOpen(false)} aria-label="LycanForge home">
+                <Wordmark />
               </Link>
               <button
                 type="button"
@@ -153,12 +173,12 @@ export default function NavBar() {
             </nav>
 
             <div className="mt-auto space-y-4 border-t border-bg-border pt-8">
-              <Link to="/contact" onClick={() => setMobileMenuOpen(false)} className="cta-pill flex items-center justify-between">
-                Start a project <span aria-hidden="true">↗</span>
+              <Link to="/contact" onClick={() => setMobileMenuOpen(false)} className="cta-pill w-full justify-between">
+                Start a project <span aria-hidden="true">→</span>
               </Link>
               <div className="flex flex-col gap-3 text-sm">
                 <a href={whatsappLink()} target="_blank" rel="noopener noreferrer" className="text-accent hover:text-accent-dim">
-                  Chat on WhatsApp →
+                  Chat on WhatsApp ↗
                 </a>
                 <a href={`mailto:${SITE.email}`} className="text-text-secondary hover:text-text-primary">
                   {SITE.email}

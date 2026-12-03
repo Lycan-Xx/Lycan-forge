@@ -84,7 +84,7 @@ export default function ServiceRow({ service, expanded, onToggle }: ServiceRowPr
                 </div>
                 <Link
                   to={`/contact?service=${CONTACT_OPTION[service.number] ?? 'unknown'}`}
-                  className="cta-pill inline-flex items-center justify-between gap-2 self-start text-sm"
+                  className="cta-pill pill-sm self-start"
                 >
                   Start this project <Icon icon="material-symbols:chevron-right-rounded" className="h-5 w-5" aria-hidden="true" />
                 </Link>

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import { Image as DreiImage, RoundedBox, useScroll } from '@react-three/drei';
 import * as easing from 'maath/easing';
 import * as THREE from 'three';
-import { CLIENT_PROJECTS, type Project } from '../../constants';
+import { CLIENT_PROJECTS, imageVariant, type Project } from '../../constants';
 import { ANIMATION_CONFIG, SCROLL_LAYOUT, getSectionProgress } from '../../config/animationConfig';
 import { dwellEase, getGalleryState } from '../../utils/gallerySequence';
 import { galleryBand } from '../../utils/galleryBand';
@@ -293,14 +293,16 @@ interface TrackLayout {
   x: number;
   y: number;
   width: number;
-  /** World-space distance between consecutive project cards on the vertical track. */
+  /** World-space distance between consecutive project cards on the track. */
   spacing: number;
+  /** Phones slide cards sideways (the band between heading and panel is short); desktop vertically. */
+  horizontal: boolean;
 }
 
 /**
- * Cards ride a single vertical track. Desktop: the track sits in the right half of the
- * screen, opposite the pinned DOM column. Mobile: centred in the band the DOM overlay
- * measured between the heading and the details panel, sized so the card always fits.
+ * Desktop: a vertical track in the right half of the screen, opposite the pinned DOM column.
+ * Mobile: centred in the band the DOM overlay measured between the heading and the details
+ * panel (whose height no longer changes per project), sliding sideways like a card deck.
  */
 function updateTrackLayout(
   out: TrackLayout,
@@ -317,14 +319,15 @@ function updateTrackLayout(
     out.x = 0;
     out.y = (canvasHeight / 2 - (top + bottom) / 2) * pxToWorld + CARD_CENTER_SHIFT * width;
     out.width = width;
-    // Short travel + crossfade: the band is narrow, so cards slide a little and fade.
-    out.spacing = width * 0.62;
+    out.spacing = viewport.width * 0.96;
+    out.horizontal = true;
     return;
   }
   out.x = viewport.width * 0.23;
   out.y = -0.1;
   out.width = Math.min(viewport.width * 0.4, 6.4);
   out.spacing = viewport.height * 0.8;
+  out.horizontal = false;
 }
 
 function FloatingProjectCard({
@@ -351,6 +354,8 @@ function FloatingProjectCard({
   const backingMaterialRef = useRef<THREE.MeshStandardMaterial>(null);
   const worldPosition = useRef(new THREE.Vector3());
   const projectedPosition = useRef(new THREE.Vector3());
+  // Phones get the 640 px copy (the card is ~350 CSS px wide); desktop the 960 px one.
+  const textureUrl = imageVariant(project.image, isMobile ? 640 : 960);
 
   useFrame((state, delta) => {
     const anchor = anchorRef.current;
@@ -361,17 +366,18 @@ function FloatingProjectCard({
 
     // Distance (in cards) from the centre of the track. Cards far off-stage are culled.
     const offset = index - trackRef.current;
-    anchor.visible = Math.abs(offset) < 1.25;
+    anchor.visible = Math.abs(offset) < 1.05;
     if (!anchor.visible) return;
 
-    // Mobile crossfade: fully opaque when centred, gone before the neighbouring slot.
-    const fade = isMobile ? 1 - THREE.MathUtils.smoothstep(Math.abs(offset), 0.25, 0.85) : 1;
+    // Phones: the card stays solid while it slides, fading only as it leaves the screen.
+    const fade = layout.horizontal ? 1 - THREE.MathUtils.smoothstep(Math.abs(offset), 0.5, 0.95) : 1;
     if (backingMaterialRef.current) backingMaterialRef.current.opacity = fade;
     if (imageRef.current) (imageRef.current.material as THREE.Material).opacity = fade;
 
-    const floatY = Math.sin(state.clock.elapsedTime * 0.72 + index * 1.37) * (isMobile ? 0.03 : 0.07);
-    // Next project sits below and slides up as scroll progresses.
-    anchor.position.set(layout.x, layout.y - offset * layout.spacing + floatY, 0);
+    // A slow float on desktop only: on phones any constant motion reads as shaking.
+    const floatY = isMobile ? 0 : Math.sin(state.clock.elapsedTime * 0.72 + index * 1.37) * 0.07;
+    if (layout.horizontal) anchor.position.set(layout.x + offset * layout.spacing, layout.y, 0);
+    else anchor.position.set(layout.x, layout.y - offset * layout.spacing + floatY, 0);
     scaler.scale.setScalar(layout.width);
 
     // Pointer tilt: desktop, focused card only.
@@ -387,14 +393,15 @@ function FloatingProjectCard({
       proximity = clamp01(1 - (distance - 0.06) / 0.5);
     }
 
-    easing.dampE(
+    let moving = easing.dampE(
       interaction.rotation,
       [-dy * 0.16 * proximity, dx * 0.23 * proximity, -dx * 0.025 * proximity],
       0.16,
       delta,
     );
-    easing.damp3(interaction.position, [0, 0, proximity * 0.4], 0.2, delta);
-    easing.damp3(interaction.scale, active ? 1 : 0.94, 0.18, delta);
+    moving = easing.damp3(interaction.position, [0, 0, proximity * 0.4], 0.2, delta) || moving;
+    moving = easing.damp3(interaction.scale, active ? 1 : 0.94, 0.18, delta) || moving;
+    if (moving) state.invalidate();
   });
 
   const fromOverlayControl = (event: ThreeEvent<PointerEvent | MouseEvent>) => {
@@ -402,11 +409,30 @@ function FloatingProjectCard({
     return target instanceof HTMLElement && Boolean(target.closest('a, button'));
   };
 
-  const handleClick = (event: ThreeEvent<MouseEvent>) => {
-    if (fromOverlayControl(event)) return;
-    event.stopPropagation();
-    onOpen();
-  };
+  // Phones: the card is not a button. A stray touch while scrolling must not open a page,
+  // and the details panel right below has a real "Case study" button.
+  const pointerHandlers = isMobile
+    ? {}
+    : {
+        onClick: (event: ThreeEvent<MouseEvent>) => {
+          if (fromOverlayControl(event)) return;
+          event.stopPropagation();
+          onOpen();
+        },
+        onPointerOver: (event: ThreeEvent<PointerEvent>) => {
+          if (fromOverlayControl(event)) return;
+          event.stopPropagation();
+          document.body.style.cursor = 'pointer';
+        },
+        onPointerMove: (event: ThreeEvent<PointerEvent>) => {
+          if (fromOverlayControl(event)) return;
+          event.stopPropagation();
+        },
+        onPointerOut: (event: ThreeEvent<PointerEvent>) => {
+          event.stopPropagation();
+          document.body.style.cursor = 'auto';
+        },
+      };
 
   return (
     <group ref={anchorRef} visible={false}>
@@ -419,31 +445,22 @@ function FloatingProjectCard({
           >
             <meshStandardMaterial ref={backingMaterialRef} color={active ? '#f3f1dd' : '#e8e9d1'} roughness={0.9} transparent />
           </RoundedBox>
-          <DreiImage
-            ref={imageRef}
-            url={project.image}
-            transparent
-            scale={[1, CARD.aspect]}
-            position={[0, 0, CARD.depth / 2 + 0.002]}
-            radius={0.016}
-            toneMapped={false}
-            color={active ? '#ffffff' : '#d8ddcf'}
-            zoom={active ? 1.025 : 1}
-            onClick={handleClick}
-            onPointerOver={(event) => {
-              if (fromOverlayControl(event)) return;
-              event.stopPropagation();
-              document.body.style.cursor = 'pointer';
-            }}
-            onPointerMove={(event) => {
-              if (fromOverlayControl(event)) return;
-              event.stopPropagation();
-            }}
-            onPointerOut={(event) => {
-              event.stopPropagation();
-              document.body.style.cursor = 'auto';
-            }}
-          />
+          {/* Each screenshot loads behind its own boundary: until it arrives the plain card
+              shows, and a slow image never holds back the rest of the page. */}
+          <Suspense fallback={null}>
+            <DreiImage
+              ref={imageRef}
+              url={textureUrl}
+              transparent
+              scale={[1, CARD.aspect]}
+              position={[0, 0, CARD.depth / 2 + 0.002]}
+              radius={0.016}
+              toneMapped={false}
+              color={active ? '#ffffff' : '#d8ddcf'}
+              zoom={active ? 1.025 : 1}
+              {...pointerHandlers}
+            />
+          </Suspense>
         </group>
       </group>
     </group>
@@ -457,7 +474,7 @@ function FloatingProjectGallery({ activeProjectId, onProjectOpen }: SceneProps) 
   const rootRef = useRef<THREE.Group>(null);
   // Eased card position along the track, shared with every card (updated once per frame).
   const trackRef = useRef(0);
-  const layoutRef = useRef<TrackLayout>({ x: 0, y: 0, width: 1, spacing: 1 });
+  const layoutRef = useRef<TrackLayout>({ x: 0, y: 0, width: 1, spacing: 1, horizontal: false });
 
   useEffect(() => () => {
     document.body.style.cursor = 'auto';
@@ -471,13 +488,15 @@ function FloatingProjectGallery({ activeProjectId, onProjectOpen }: SceneProps) 
 
     const scrollPages = scroll.offset * (scroll.pages - 1);
     const gallery = getGalleryState(scrollPages);
+    const trackMoved = Math.abs(gallery.eased - trackRef.current) > 1e-4;
     trackRef.current = gallery.eased;
 
     // The track travels with the page: it rises into view with the pinned DOM stage,
     // holds while pinned, then scrolls away upward when the stage is released.
     root.position.y = (gallery.release - gallery.leadIn) * viewport.height;
     root.visible = gallery.leadIn < 0.999 && gallery.release < 0.999;
-    if (root.visible) state.invalidate();
+    // Phones redraw only while something moves; desktop keeps drawing for the float and tilt.
+    if (root.visible && (trackMoved || !isMobile)) state.invalidate();
   });
 
   return (

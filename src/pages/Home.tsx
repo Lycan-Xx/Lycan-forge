@@ -1,73 +1,31 @@
-import { useCallback, useEffect, Suspense, useState } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { ScrollControls, Scroll } from '@react-three/drei';
-import Scene from '../components/canvas/Scene';
-import HtmlOverlay from '../components/home3D/HtmlOverlay';
-import { useStore } from '../store/useStore';
-import { motion } from 'motion/react';
-import { canvasSupported, useReducedMotion } from '../utils/motionPreferences';
-import { ANIMATION_CONFIG, getOptimalDPR } from '../config/animationConfig';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { StaticOverlay } from '../components/home3D/HomeJourney';
+import Seo from '../components/seo/Seo';
 import { CLIENT_PROJECTS } from '../constants';
 import { PAGE_META } from '../seo/meta';
-import Seo from '../components/seo/Seo';
-import { useNavigate } from 'react-router-dom';
+import { useStore } from '../store/useStore';
+import { canvasSupported, lightHomeReason, useReducedMotion } from '../utils/motionPreferences';
+
+const loadExperience = () => import('../components/home3D/HomeExperience');
+const HomeExperience = lazy(loadExperience);
 
 /**
- * Accessible Loader Component
- */
-function Loader() {
-  return (
-    <div 
-      className="absolute inset-0 flex flex-col items-center justify-center bg-bg-surface z-50 text-text-primary"
-      role="status"
-      aria-live="polite"
-      aria-label="Page loading - immersive experience preparing"
-    >
-      <span className="mb-6 font-mono text-4xl font-medium text-accent" aria-hidden="true">{'{ }'}</span>
-      <div className="w-48 h-1 bg-bg-border rounded-full overflow-hidden">
-        <motion.div 
-          initial={{ width: "0%" }}
-          animate={{ width: "100%" }}
-          transition={{ duration: 2, ease: "easeInOut" }}
-          className="h-full bg-accent"
-          aria-hidden="true"
-        />
-      </div>
-      <p className="mt-4 text-text-secondary text-sm">Loading immersive experience...</p>
-    </div>
-  );
-}
-
-/**
- * Fallback for unsupported browsers
- */
-function StaticLanding({
-  activeProjectId,
-  onProjectActivate,
-  message,
-}: {
-  activeProjectId: string;
-  onProjectActivate: (projectId: string) => void;
-  message: string;
-}) {
-  return (
-    <div className="min-h-screen bg-gradient-to-b from-sky via-bg-surface to-bg-base">
-      <HtmlOverlay variant="static" activeProjectId={activeProjectId} onProjectActivate={onProjectActivate} />
-      {/* In flow at the end, not fixed: a fixed note would cover buttons on a phone. */}
-      <p className="px-5 pb-8 text-center text-xs text-text-muted md:px-10">{message}</p>
-    </div>
-  );
-}
-
-/**
- * Home Page Component
+ * Home page.
+ *
+ * Everyone first gets the light page (plain DOM, no Three.js), which paints immediately even
+ * on a slow connection. Capable devices then load the 3D journey in the background and switch
+ * to it, but only if the visitor has not started scrolling: we never yank the page away from
+ * someone who is already reading. Reduced motion, no WebGL, Data Saver, 2G-class connections
+ * and very low-end devices keep the light page and never download the 3D bundle.
  */
 export default function Home() {
   const navigate = useNavigate();
   const setIsHome = useStore((state) => state.setIsHome);
-  const [hasWebGL, setHasWebGL] = useState<boolean | null>(null);
-  const [height, setHeight] = useState<string>('100vh');
   const prefersReduced = useReducedMotion();
+  const [deviceReason] = useState(() => (canvasSupported() ? lightHomeReason() : 'Interactive canvas unavailable'));
+  const lightReason = prefersReduced ? 'Motion reduced by your browser preference' : deviceReason;
+  const [show3D, setShow3D] = useState(false);
   const [activeProjectId, setActiveProjectId] = useState(CLIENT_PROJECTS[0].id);
   const activateProject = useCallback((projectId: string) => setActiveProjectId(projectId), []);
   const openProject = useCallback((projectId: string) => navigate(`/work/${projectId}`), [navigate]);
@@ -77,80 +35,46 @@ export default function Home() {
     return () => setIsHome(false);
   }, [setIsHome]);
 
-  // Check WebGL support
   useEffect(() => {
-    setHasWebGL(canvasSupported());
-  }, []);
-
-  // Handle mobile keyboard viewport changes
-  useEffect(() => {
-    const handleResize = () => {
-      if (window.visualViewport) {
-        setHeight(`${window.visualViewport.height}px`);
-      }
+    if (lightReason) {
+      setShow3D(false);
+      return;
+    }
+    let cancelled = false;
+    let reading = window.scrollY > 4;
+    const onScroll = () => {
+      if (window.scrollY > 4) reading = true;
     };
-    
-    window.visualViewport?.addEventListener('resize', handleResize);
-    handleResize(); // Set initial height
-    
-    return () => window.visualViewport?.removeEventListener('resize', handleResize);
-  }, []);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    loadExperience()
+      .then(() => {
+        if (!cancelled && !reading) setShow3D(true);
+      })
+      .catch(() => undefined); // offline or chunk error: the light page is complete on its own
+    return () => {
+      cancelled = true;
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [lightReason]);
 
-  const seo = <Seo {...PAGE_META.home} />;
-
-  if (hasWebGL === null) {
-    return <div className="fixed inset-0 bg-bg-surface">{seo}<Loader /></div>;
-  }
-
-  if (!hasWebGL || prefersReduced) {
-    return (
-      <>
-      {seo}
-      <StaticLanding
-        activeProjectId={activeProjectId}
-        onProjectActivate={activateProject}
-        message={prefersReduced ? 'Motion reduced by your browser preference' : 'Interactive canvas unavailable'}
-      />
-      </>
-    );
-  }
+  const lightPage = (
+    <div className="min-h-svh bg-gradient-to-b from-sky via-bg-surface to-bg-base">
+      {/* While the 3D page may still replace this one, keep the sculpture's space so nothing jumps. */}
+      <StaticOverlay activeProjectId={activeProjectId} onProjectActivate={activateProject} sculptureSpace={!lightReason} />
+      {lightReason && <p className="px-5 pb-8 text-center text-xs text-text-muted md:px-10">{lightReason}</p>}
+    </div>
+  );
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 w-full overflow-hidden bg-gradient-to-b from-sky via-[#e8eedb] to-bg-base"
-      style={{ height }}
-    >
-      {seo}
-      <Suspense fallback={<Loader />}>
-        <Canvas
-          camera={{ 
-            position: ANIMATION_CONFIG.canvas.camera.position, 
-            fov: ANIMATION_CONFIG.canvas.camera.fov 
-          }}
-          dpr={[1, Math.min(getOptimalDPR(), 1.5)]}
-          frameloop="demand"
-          gl={{ 
-            antialias: true, 
-            alpha: true,
-            powerPreference: 'high-performance'
-          }}
-          performance={{ min: 0.5 }}
-        >
-          <ScrollControls 
-            pages={ANIMATION_CONFIG.scroll.pages} 
-            damping={ANIMATION_CONFIG.scroll.damping}
-            distance={ANIMATION_CONFIG.scroll.distance}
-          >
-            <Scene activeProjectId={activeProjectId} onProjectOpen={openProject} />
-            <Scroll html style={{ width: '100%', height: '100%' }}>
-              <HtmlOverlay variant="scroll" activeProjectId={activeProjectId} onProjectActivate={activateProject} />
-            </Scroll>
-          </ScrollControls>
-        </Canvas>
-      </Suspense>
-    </motion.div>
+    <>
+      <Seo {...PAGE_META.home} />
+      {show3D ? (
+        <Suspense fallback={lightPage}>
+          <HomeExperience activeProjectId={activeProjectId} onProjectActivate={activateProject} onProjectOpen={openProject} />
+        </Suspense>
+      ) : (
+        lightPage
+      )}
+    </>
   );
 }

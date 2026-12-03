@@ -1,6 +1,6 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { KIND_LABEL, PROJECTS, whatsappLink } from '../constants';
+import { KIND_LABEL, PROJECTS, imageSrcSet, whatsappLink } from '../constants';
 import Seo from '../components/seo/Seo';
 import { StatusBadge } from '../components/work/ProjectCard';
 import { projectMeta } from '../seo/meta';
@@ -32,6 +32,8 @@ export default function ProjectDetail() {
         <figure className="relative overflow-hidden rounded-[24px] border border-bg-border bg-bg-raised">
           <img
             src={project.image}
+            srcSet={imageSrcSet(project.image)}
+            sizes="(min-width: 1280px) 1250px, 96vw"
             alt={`${project.name}: main screen`}
             className="aspect-[16/10] max-h-[72vh] w-full object-cover object-top"
             fetchPriority="high"
@@ -90,8 +92,8 @@ export default function ProjectDetail() {
                   {project.repoLabel ?? 'Source on GitHub'} <span aria-hidden="true">↗</span>
                 </a>
               )}
-              <Link to={contactHref} className="cta-pill flex items-center justify-between">
-                Build something similar <span aria-hidden="true">↗</span>
+              <Link to={contactHref} className="cta-pill w-full justify-between">
+                Build something similar <span aria-hidden="true">→</span>
               </Link>
             </div>
           </aside>
@@ -133,7 +135,15 @@ export default function ProjectDetail() {
                     project.gallery.length % 2 === 1 && i === 0 ? 'md:col-span-2' : ''
                   }`}
                 >
-                  <img src={src} alt={`${project.name}: screen ${i + 2}`} loading="lazy" decoding="async" className="w-full object-cover" />
+                  <img
+                    src={src}
+                    srcSet={imageSrcSet(src)}
+                    sizes="(min-width: 768px) 46vw, 96vw"
+                    alt={`${project.name}: screen ${i + 2}`}
+                    loading="lazy"
+                    decoding="async"
+                    className="w-full object-cover"
+                  />
                 </figure>
               ))}
             </div>
@@ -146,18 +156,18 @@ export default function ProjectDetail() {
               <p className="eyebrow mb-4">Have something similar in mind?</p>
               <h2 className="text-4xl leading-[0.95] md:text-5xl">Let’s scope it properly.</h2>
               <p className="mt-4 max-w-md text-text-secondary">
-                Send a short brief and we reply within 24 hours, with a written proposal within 48.
+                Send a short brief. We reply within 24 hours to book a call, and send a written proposal within 48 hours of it.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <Link to={contactHref} className="cta-pill inline-flex items-center justify-center gap-2">
-                Start a project <span aria-hidden="true">↗</span>
+              <Link to={contactHref} className="cta-pill">
+                Start a project <span aria-hidden="true">→</span>
               </Link>
               <a
                 href={whatsappLink(`Hi LycanForge, I saw ${project.name} on your site and I'd like something similar.`)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="ghost-pill inline-flex items-center justify-center gap-2"
+                className="ghost-pill"
               >
                 Chat on WhatsApp <span aria-hidden="true">↗</span>
               </a>
@@ -166,7 +176,7 @@ export default function ProjectDetail() {
           {next && next.id !== project.id && (
             <Link to={`/work/${next.id}`} className="group overflow-hidden rounded-[24px] border border-bg-border bg-bg-raised">
               <div className="aspect-[16/9] overflow-hidden">
-                <img src={next.image} alt="" loading="lazy" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.03]" />
+                <img src={next.image} srcSet={imageSrcSet(next.image)} sizes="(min-width: 768px) 40vw, 96vw" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-[1.03]" />
               </div>
               <div className="flex items-center justify-between gap-4 p-5 md:p-6">
                 <div>

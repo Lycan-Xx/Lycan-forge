@@ -151,7 +151,7 @@ export default function About() {
                         <span className="block font-medium text-text-primary">{item.title}</span>
                         <span className="mt-1 block text-sm text-text-secondary">{item.detail}</span>
                       </span>
-                      <span aria-hidden="true">↗</span>
+                      <span aria-hidden="true">{internal ? '→' : '↗'}</span>
                     </>
                   );
                   return (
@@ -239,8 +239,8 @@ export default function About() {
               </ul>
             </div>
 
-            <Link to="/contact" className="cta-pill flex items-center justify-between">
-              Start a project <span aria-hidden="true">↗</span>
+            <Link to="/contact" className="cta-pill w-full justify-between">
+              Start a project <span aria-hidden="true">→</span>
             </Link>
           </aside>
         </div>

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { CLIENT_PROJECTS, PRODUCTS, SITE, whatsappLink } from '../../constants';
+import Wordmark from './Wordmark';
 
 export default function Footer() {
   return (
@@ -7,8 +8,8 @@ export default function Footer() {
       <div className="mx-auto max-w-[1180px] px-6 lg:px-10">
         <div className="mb-16 grid grid-cols-1 gap-12 md:grid-cols-[1.2fr_1fr_1fr_1fr]">
           <div className="space-y-4">
-            <Link to="/" className="font-display text-2xl font-medium text-text-primary">
-              Lycan<span className="text-accent">Forge</span>
+            <Link to="/" aria-label="LycanForge home">
+              <Wordmark className="text-2xl" />
             </Link>
             <p className="max-w-[260px] text-sm leading-relaxed text-text-secondary">
               A software agency in {SITE.city}, {SITE.region}. Web apps, online stores, payments and automation, built to a
@@ -19,7 +20,7 @@ export default function Footer() {
                 {SITE.email}
               </a>
               <a href={whatsappLink()} target="_blank" rel="noopener noreferrer" className="text-accent transition-colors hover:text-accent-dim">
-                Chat on WhatsApp →
+                Chat on WhatsApp ↗
               </a>
             </div>
           </div>

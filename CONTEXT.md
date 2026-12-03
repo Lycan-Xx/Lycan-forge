@@ -2,7 +2,35 @@
 
 Last updated: 2026-12-03. Read `AGENTS.md` first for the durable rules; this file is the handoff for the current, still uncommitted, working tree.
 
-## Latest update (2026-12-03): correct portfolio, About rewrite, SEO, home-page redesign
+## Latest update (2026-12-03, second round): stable case-study stage, light-first home, consistency
+
+### Why the "Choose a case study" stage shook (diagnosis)
+
+1. The mobile details panel rendered only the active project, so its height changed with each project's text; the measured band changed, and the card resized mid-scroll.
+2. Every card floated continuously and the gallery invalidated every frame, so it never sat still.
+3. A long dwell plus heavy scroll damping made the cards lag well behind the finger, then catch up.
+4. Crossfading two cards in the same spot produced ghosting.
+5. iOS overscroll bounce moved the whole Drei scroller.
+6. Each card's texture suspended the whole canvas, including the DOM overlay, so the page blanked while images loaded.
+
+### Fixes
+
+- **Stage**: the details panel grid-stacks every project (inactive ones `invisible` + `inert`), so its height is constant (353px at 375×812 on every project). On mobile the cards slide sideways one at a time with an edge fade; there is no float and they are not clickable (the panel holds the links). Desktop keeps the vertical track and float. Cards invalidate only while their damping is still moving. `DWELL` is 0.08 (was 0.16). Touch devices use damping 0.1, `overscroll-behavior: none` and proximity scroll-snap anchors (added to Drei's `fill`) at each chapter and project step. Each `DreiImage` has its own `Suspense`.
+- **Light-first home**: `Home.tsx` renders the DOM page (`StaticOverlay` in `HomeJourney.tsx`) immediately and lazy-loads `HomeExperience.tsx` (Three.js). It switches to 3D only if the visitor has not scrolled. `lightHomeReason()` keeps the light page for Data Saver, 2G-class connections, `deviceMemory <= 2` and ≤ 2 CPU cores, plus reduced motion and no WebGL. `PerformanceMonitor` drops the DPR to 1 on decline; MSAA is off on DPR ≥ 2 screens.
+- **File split**: `HomeJourney.tsx` (content, no three imports), `HtmlOverlay.tsx` (scroll-only wrapper), `HomeExperience.tsx` (lazy canvas chunk).
+- **Images**: `scripts/make-image-variants.py` writes `-640.jpg` and `-960.jpg` copies of `public/projects/**` screenshots; `imageVariant()` / `imageSrcSet()` in `constants.ts` serve them (and swap the `w_` value for Cloudinary URLs). The 3D cards use 640 on mobile and 960 on desktop.
+- **Header**: the connector lines between the pills are gone; they are independent at the top of the page and merge into one bar on scroll. Off the home page the logo has a "←" chip (and a "Home" label on hover at large widths) as a back-to-home hint.
+- **Work page**: on touch screens only the title and the "Case study →" button open a project; the whole card is a link from `md` up.
+- **Consistency**: `.cta-pill` / `.ghost-pill` share one size and shape, `.pill-sm` for compact spots; `Wordmark` component ("Lycan" + lighter "Forge") in NavBar, mobile menu and Footer; `→` internal, `↗` external links.
+- **Copy**: the CAC tile was removed from the home proof section; stats are "24h first reply" and "48h proposal after our call", and the process copy, CTA and contact page say the proposal follows within 48 hours of the call.
+
+### Verified
+
+- `npm run lint` and `npm run build` pass. Chunks: `Home` 19 KB, `HomeExperience` 927 KB (254 KB gzip, lazy), `index` 440 KB. Sitemap 15 URLs.
+- Browser pane at 375×812 and 1280×800: light page paints first then switches to 3D, snap settles to the nearest step, panel height constant, stage settles cleanly on each project, header pills separate then merged, `/work` image taps do nothing on mobile. No console errors.
+- Not verified: real phones (touch momentum, iOS bounce), throttled networks on a deployed build.
+
+## Earlier update (2026-12-03): correct portfolio, About rewrite, SEO, home-page redesign
 
 ### Content: what LycanForge actually built
 
@@ -22,7 +50,7 @@ The scroll journey is now: intro, how we work, services, proof, pinned client-wo
 - **Gallery card sizing on mobile**: `ScrollProjectSpace` measures the free band between the heading and the details panel into `src/utils/galleryBand.ts` (a plain module object, because the overlay and the canvas are separate React roots). `updateTrackLayout()` sizes the card to fit that band.
 - **DOM reveals**: `ScrollOverlay` fades and drifts each chapter by its distance from the current page in `useFrame`. Desktop has a pinned `ChapterRail` (numbered dots, labels on hover/focus, `aria-current="step"`).
 - **Focus safety (new, important)**: Drei's `<Scroll html>` sits in an `overflow: hidden` wrapper (`scroll.fixed`). Keyboard focus on an off-screen element made the browser scroll that wrapper, sliding the DOM layer away from the canvas. `ScrollOverlay` now resets the wrapper's scroll and jumps the real scroll position to a resting point: the nearest chapter, or the nearest project step for anything inside `#work`. Chrome may scroll the wrapper *before* `focusin` fires, so the handler measures with that shift compensated, and starts the smooth jump on the next frame.
-- **Static fallback** (reduced motion / no WebGL): the intro is vertically centred (there is no sculpture above it), and the "Motion reduced…" note is in normal flow at the end of the page instead of fixed over buttons.
+- **Light page** (shown first; permanent for reduced motion / no WebGL / low-end): the intro is vertically centred (there is no sculpture above it), and the "Motion reduced…" note is in normal flow at the end of the page instead of fixed over buttons.
 - **Navigation**: `NavBar` now shows on the home page too (logo, links, "Start a project", accessible mobile menu). Footer and floating WhatsApp button still hide on `/`; the floating button also hides on `/contact`.
 
 ### Other pages
@@ -57,7 +85,7 @@ The scroll journey is now: intro, how we work, services, proof, pinned client-wo
 ## Open follow-ups
 
 - Owner to supply: the founder photo URL (`SITE.founder.photo`), any other products to add, client quotes and shareable outcome numbers.
-- From the plan: privacy page (NDPA 2023), analytics events, auto-reply email, UTM capture, service landing pages, bundled icons (`@iconify/react` currently fetches icons from Iconify's API at runtime), Cloudinary delivery for `public/projects` images, deferring the Three.js load on the home page.
+- From the plan: privacy page (NDPA 2023), analytics events, auto-reply email, UTM capture, service landing pages, bundled icons (`@iconify/react` currently fetches icons from Iconify's API at runtime), Cloudinary delivery for `public/projects` images. (Deferring the Three.js load is done.)
 - `package.json` name is still `react-example`; `README.md` still describes the AI Studio starter.
 - No automated tests or visual regression yet.
 

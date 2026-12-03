@@ -44,7 +44,7 @@ export const PAGE_META = {
     path: '/contact',
     title: `Start a project | ${SITE.name}`,
     description:
-      'Tell us what you want to build. We reply within 24 hours and send a written proposal within 48. Use the project form, WhatsApp or email.',
+      'Tell us what you want to build. We reply within 24 hours to book a short call and send a written proposal within 48 hours of it. Use the project form, WhatsApp or email.',
   },
 } satisfies Record<string, PageMeta>;
 
