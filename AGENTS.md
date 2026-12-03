@@ -77,7 +77,7 @@ The home page is one `ScrollControls` journey. Its length is **derived**, not ha
 - Numbered buttons scroll to that project (they do not just highlight it). They are real buttons with `aria-pressed`; the focused project always has a normal link.
 - Mobile cards slide sideways one at a time and are not clickable (the details panel holds the links); they do not float. Coarse pointers get proximity scroll-snap anchors at each chapter and project step.
 - The details panel stacks every project in one grid cell (inactive ones `invisible` + `inert`), so its height never changes between projects. Do not go back to rendering only the active project: the height change resized the card and caused the shaking.
-- Light page (`StaticOverlay`): shown first to everyone, and permanently for reduced motion, no WebGL, Data Saver, 2G-class connections and very low-end devices. Native `position: sticky`, plain images, same selection logic, no canvas. The 3D page replaces it only if the visitor has not scrolled yet.
+- Light page (`StaticOverlay`): shown first to everyone, and permanently only for reduced motion, no WebGL, Data Saver and 2G-class connections. Native `position: sticky`, plain images, same selection logic, no canvas. When the 3D chunk is ready it replaces the light page at once if the visitor is at the top; otherwise a "Switch to the interactive version" button appears and the switch also happens when they scroll back to the top. Do not gate the 3D on `deviceMemory`/cores: older laptops report 2 GB and lost the 3D entirely. Low-end devices get it at DPR 1 without MSAA (`isLowEndDevice()`).
 
 ## Important rendering rules
 

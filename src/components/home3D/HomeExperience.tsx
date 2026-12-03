@@ -5,7 +5,7 @@ import { motion } from 'motion/react';
 import Scene from '../canvas/Scene';
 import HtmlOverlay from './HtmlOverlay';
 import { ANIMATION_CONFIG, getOptimalDPR } from '../../config/animationConfig';
-import { isCoarsePointer } from '../../utils/motionPreferences';
+import { isCoarsePointer, isLowEndDevice } from '../../utils/motionPreferences';
 
 /**
  * The 3D home journey: canvas, scene and the scroll-linked DOM layer. Loaded as its own
@@ -20,8 +20,9 @@ export default function HomeExperience({
   onProjectActivate: (projectId: string) => void;
   onProjectOpen: (projectId: string) => void;
 }) {
-  // Capped at 1.5 for phones; drops to 1 if the device cannot keep up.
-  const [dpr, setDpr] = useState(() => Math.min(getOptimalDPR(), 1.5));
+  // Capped at 1.5 for phones; 1 on low-end devices, and drops to 1 if the device cannot keep up.
+  const [lowEnd] = useState(isLowEndDevice);
+  const [dpr, setDpr] = useState(() => (lowEnd ? 1 : Math.min(getOptimalDPR(), 1.5)));
 
   return (
     <motion.div
@@ -35,7 +36,7 @@ export default function HomeExperience({
         dpr={dpr}
         frameloop="demand"
         // Dense screens hide jagged edges anyway; skipping MSAA there saves a lot of GPU time.
-        gl={{ antialias: window.devicePixelRatio < 2, alpha: true, powerPreference: 'high-performance' }}
+        gl={{ antialias: !lowEnd && window.devicePixelRatio < 2, alpha: true, powerPreference: 'high-performance' }}
       >
         <PerformanceMonitor onDecline={() => setDpr(1)} />
         <ScrollControls

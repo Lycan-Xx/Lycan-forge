@@ -2,7 +2,16 @@
 
 Last updated: 2026-12-03. Read `AGENTS.md` first for the durable rules; this file is the handoff for the current, still uncommitted, working tree.
 
-## Latest update (2026-12-03, second round): stable case-study stage, light-first home, consistency
+## Latest update (2026-12-03, third round): 3D missing on older laptops
+
+The owner's 2nd-gen Core i5 laptop stopped showing the 3D home page after commit 957577e. Two causes:
+
+1. `lightHomeReason()` kept the light page for `deviceMemory <= 2` or `<= 2` cores. Browsers round memory down, so 4 GB machines often report 2 GB and never got the 3D.
+2. The 3D only replaced the light page if the visitor had not scrolled; on a slow CPU the chunk takes seconds, so any early scroll meant no 3D and no explanation.
+
+Fix: `lightHomeReason()` now only covers Data Saver and 2G; `isLowEndDevice()` makes `HomeExperience` render at DPR 1 without MSAA instead. `Home.tsx` offers a "Switch to the interactive version" button when the chunk arrives while the visitor is reading, and switches on its own when they scroll back to the top. Verified in the browser pane with an artificial 4-second chunk delay: button appears, click switches and resets to the top, returning to the top switches. Not yet confirmed on the owner's laptop.
+
+## Earlier update (2026-12-03, second round): stable case-study stage, light-first home, consistency
 
 ### Why the "Choose a case study" stage shook (diagnosis)
 
@@ -16,7 +25,7 @@ Last updated: 2026-12-03. Read `AGENTS.md` first for the durable rules; this fil
 ### Fixes
 
 - **Stage**: the details panel grid-stacks every project (inactive ones `invisible` + `inert`), so its height is constant (353px at 375×812 on every project). On mobile the cards slide sideways one at a time with an edge fade; there is no float and they are not clickable (the panel holds the links). Desktop keeps the vertical track and float. Cards invalidate only while their damping is still moving. `DWELL` is 0.08 (was 0.16). Touch devices use damping 0.1, `overscroll-behavior: none` and proximity scroll-snap anchors (added to Drei's `fill`) at each chapter and project step. Each `DreiImage` has its own `Suspense`.
-- **Light-first home**: `Home.tsx` renders the DOM page (`StaticOverlay` in `HomeJourney.tsx`) immediately and lazy-loads `HomeExperience.tsx` (Three.js). It switches to 3D only if the visitor has not scrolled. `lightHomeReason()` keeps the light page for Data Saver, 2G-class connections, `deviceMemory <= 2` and ≤ 2 CPU cores, plus reduced motion and no WebGL. `PerformanceMonitor` drops the DPR to 1 on decline; MSAA is off on DPR ≥ 2 screens.
+- **Light-first home**: `Home.tsx` renders the DOM page (`StaticOverlay` in `HomeJourney.tsx`) immediately and lazy-loads `HomeExperience.tsx` (Three.js). It switches to 3D only if the visitor has not scrolled. `lightHomeReason()` keeps the light page for Data Saver and 2G-class connections, plus reduced motion and no WebGL (the memory/core gate was removed in the third round). `PerformanceMonitor` drops the DPR to 1 on decline; MSAA is off on DPR ≥ 2 screens.
 - **File split**: `HomeJourney.tsx` (content, no three imports), `HtmlOverlay.tsx` (scroll-only wrapper), `HomeExperience.tsx` (lazy canvas chunk).
 - **Images**: `scripts/make-image-variants.py` writes `-640.jpg` and `-960.jpg` copies of `public/projects/**` screenshots; `imageVariant()` / `imageSrcSet()` in `constants.ts` serve them (and swap the `w_` value for Cloudinary URLs). The 3D cards use 640 on mobile and 960 on desktop.
 - **Header**: the connector lines between the pills are gone; they are independent at the top of the page and merge into one bar on scroll. Off the home page the logo has a "←" chip (and a "Home" label on hover at large widths) as a back-to-home hint.

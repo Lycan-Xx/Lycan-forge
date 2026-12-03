@@ -14,10 +14,12 @@ const HomeExperience = lazy(loadExperience);
  * Home page.
  *
  * Everyone first gets the light page (plain DOM, no Three.js), which paints immediately even
- * on a slow connection. Capable devices then load the 3D journey in the background and switch
- * to it, but only if the visitor has not started scrolling: we never yank the page away from
- * someone who is already reading. Reduced motion, no WebGL, Data Saver, 2G-class connections
- * and very low-end devices keep the light page and never download the 3D bundle.
+ * on a slow connection. The 3D journey then loads in the background and replaces it at once
+ * if the visitor is still at the top. If they are already reading, we never yank the page away:
+ * a "Switch to the interactive version" button appears, and the switch also happens on its own
+ * when they scroll back to the top. Reduced motion, no WebGL, Data Saver and 2G-class
+ * connections keep the light page and never download the 3D bundle. Older machines still get
+ * the 3D, at a lower resolution (HomeExperience).
  */
 export default function Home() {
   const navigate = useNavigate();
@@ -35,20 +37,28 @@ export default function Home() {
     return () => setIsHome(false);
   }, [setIsHome]);
 
+  // The 3D chunk loaded while the visitor was already reading: offer the switch instead.
+  const [offer3D, setOffer3D] = useState(false);
+
   useEffect(() => {
     if (lightReason) {
       setShow3D(false);
       return;
     }
     let cancelled = false;
-    let reading = window.scrollY > 4;
+    let ready = false;
+    const atTop = () => window.scrollY <= 4;
+    // Back at the top with the chunk ready: nothing to lose by switching now.
     const onScroll = () => {
-      if (window.scrollY > 4) reading = true;
+      if (ready && atTop()) setShow3D(true);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     loadExperience()
       .then(() => {
-        if (!cancelled && !reading) setShow3D(true);
+        if (cancelled) return;
+        ready = true;
+        if (atTop()) setShow3D(true);
+        else setOffer3D(true);
       })
       .catch(() => undefined); // offline or chunk error: the light page is complete on its own
     return () => {
@@ -57,11 +67,25 @@ export default function Home() {
     };
   }, [lightReason]);
 
+  const switchTo3D = () => {
+    window.scrollTo(0, 0);
+    setShow3D(true);
+  };
+
   const lightPage = (
     <div className="min-h-svh bg-gradient-to-b from-sky via-bg-surface to-bg-base">
       {/* While the 3D page may still replace this one, keep the sculpture's space so nothing jumps. */}
       <StaticOverlay activeProjectId={activeProjectId} onProjectActivate={activateProject} sculptureSpace={!lightReason} />
       {lightReason && <p className="px-5 pb-8 text-center text-xs text-text-muted md:px-10">{lightReason}</p>}
+      {offer3D && !show3D && (
+        <button
+          type="button"
+          onClick={switchTo3D}
+          className="ghost-pill pill-sm fixed bottom-5 left-1/2 z-40 -translate-x-1/2 bg-bg-surface/95 shadow-sm"
+        >
+          Switch to the interactive version
+        </button>
+      )}
     </div>
   );
 

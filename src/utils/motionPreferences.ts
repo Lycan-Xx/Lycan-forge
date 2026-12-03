@@ -70,17 +70,25 @@ type NetworkInformation = { saveData?: boolean; effectiveType?: string };
 
 /**
  * Why the home page should skip the 3D journey on this visit, or null to use it.
- * Data Saver, 2G-class connections and very low-memory or low-core devices get the
- * static page, which never downloads Three.js.
+ * Only Data Saver and 2G-class connections qualify: Three.js is a large download there.
+ * Older or low-memory machines still get the 3D page, at a lower resolution (see isLowEndDevice).
  */
 export function lightHomeReason(): string | null {
   if (typeof navigator === 'undefined') return null;
-  const nav = navigator as Navigator & { connection?: NetworkInformation; deviceMemory?: number };
-  const connection = nav.connection;
+  const connection = (navigator as Navigator & { connection?: NetworkInformation }).connection;
   if (connection?.saveData) return 'Lighter page because Data Saver is on';
   if (connection?.effectiveType === 'slow-2g' || connection?.effectiveType === '2g') return 'Lighter page for your connection';
-  if ((nav.deviceMemory ?? 8) <= 2 || (nav.hardwareConcurrency ?? 8) <= 2) return 'Lighter page for this device';
   return null;
+}
+
+/**
+ * Low-memory or few-core devices (for example older laptops, which often report 2 GB because
+ * browsers round memory down). They render the 3D at device pixel ratio 1 without MSAA.
+ */
+export function isLowEndDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return (nav.deviceMemory ?? 8) <= 2 || (nav.hardwareConcurrency ?? 8) <= 2;
 }
 
 /** Touch-first devices: no hover, momentum scrolling, fingers instead of a cursor. */
