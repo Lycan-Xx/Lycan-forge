@@ -4,20 +4,20 @@
  */
 
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
-import { useEffect } from 'react';
+import { AnimatePresence } from 'motion/react';
+import { Suspense, lazy, useEffect } from 'react';
 import NavBar from './components/layout/NavBar';
 import Footer from './components/layout/Footer';
 import FloatingCTA from './components/layout/FloatingCTA';
 import { useStore } from './store/useStore';
 
-// Pages
-import Home from './pages/Home';
-import Work from './pages/Work';
-import ProjectDetail from './pages/ProjectDetail';
-import Services from './pages/Services';
-import About from './pages/About';
-import Contact from './pages/Contact';
+// Pages are split so that only the home route downloads Three.js and the 3D scene.
+const Home = lazy(() => import('./pages/Home'));
+const Work = lazy(() => import('./pages/Work'));
+const ProjectDetail = lazy(() => import('./pages/ProjectDetail'));
+const Services = lazy(() => import('./pages/Services'));
+const About = lazy(() => import('./pages/About'));
+const Contact = lazy(() => import('./pages/Contact'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -27,23 +27,29 @@ function ScrollToTop() {
   return null;
 }
 
+function PageFallback() {
+  return <div className="min-h-screen bg-bg-base" aria-busy="true" />;
+}
+
 function Layout() {
   const isHome = useStore((state) => state.isHome);
-  
+
   return (
     <div className="min-h-screen flex flex-col selection:bg-accent selection:text-bg-surface">
-      {!isHome && <NavBar />}
+      <NavBar />
       <main className="flex-grow">
-        <AnimatePresence mode="wait">
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/work" element={<Work />} />
-            <Route path="/work/:id" element={<ProjectDetail />} />
-            <Route path="/services" element={<Services />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/contact" element={<Contact />} />
-          </Routes>
-        </AnimatePresence>
+        <Suspense fallback={<PageFallback />}>
+          <AnimatePresence mode="wait">
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/work" element={<Work />} />
+              <Route path="/work/:id" element={<ProjectDetail />} />
+              <Route path="/services" element={<Services />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/contact" element={<Contact />} />
+            </Routes>
+          </AnimatePresence>
+        </Suspense>
       </main>
       {!isHome && <Footer />}
       {!isHome && <FloatingCTA />}
@@ -59,4 +65,3 @@ export default function App() {
     </Router>
   );
 }
-

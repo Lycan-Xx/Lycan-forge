@@ -31,36 +31,40 @@ npm run lint
 npm run build
 ```
 
-`npm run lint` currently runs `tsc --noEmit`. There is no unit or browser-test suite yet. After a UI change, run both `npm run lint` and `npm run build`; manually test the home page at phone and desktop widths when browser access is available.
+`npm run lint` currently runs `tsc --noEmit`. `npm run build` runs `vite build` and then `tsx scripts/prerender.ts`, which writes per-route HTML (head tags plus crawlable text) and `dist/sitemap.xml`. There is no unit or browser-test suite yet. After a UI change, run both `npm run lint` and `npm run build`; manually test the home page at phone and desktop widths when browser access is available.
 
 ## Architecture map
 
 - `src/App.tsx`: router and shared non-home chrome.
 - `src/pages/Home.tsx`: owns WebGL detection, reduced-motion fallback, canvas setup, project selection, and route navigation from the canvas.
-- `src/components/canvas/Scene.tsx`: all R3F scene objects and per-frame behavior.
+- `src/components/canvas/Scene.tsx`: all R3F scene objects and per-frame behavior: the chapter-posed "forge" slab sculpture (`createForgePoses`, `resolveForgeKeyframes`) and the client-work card track (`updateTrackLayout`).
 - `src/components/home3D/HtmlOverlay.tsx`: accessible DOM content laid over the scroll-controlled canvas.
 - `src/config/animationConfig.ts`: derived scroll layout (`SCROLL_LAYOUT`), scroll ranges and shared animation configuration.
 - `src/utils/gallerySequence.ts`: pure scroll-to-project sequence math shared by the scene and overlay.
+- `src/utils/galleryBand.ts`: the free band (between stage heading and details panel) measured by the overlay and read by the scene to size the mobile card. A plain module object, because the overlay and canvas are separate React roots.
+- `src/seo/meta.ts` and `src/components/seo/Seo.tsx`: per-route title/description/canonical/OG data and the runtime head updater.
+- `scripts/prerender.ts`: build-time prerender of every route in `PAGE_META` and every project, plus the sitemap.
 - `api/contact.ts`: Vercel serverless function that emails contact-form enquiries via Resend (see Contact form below).
-- `src/constants.ts`: canonical project and service content. Project IDs are route IDs.
+- `src/constants.ts`: `SITE` facts, canonical project and service content. Project IDs are route IDs. It is imported by the Node prerender script, so keep it free of browser-only code.
 - `src/index.css`: design tokens, global styling, and shared component classes.
 - `src/pages/Work.tsx` and `src/components/work/ProjectCard.tsx`: conventional project index.
 - `src/pages/ProjectDetail.tsx`: case-study route at `/work/:id`.
 - `src/utils/motionPreferences.ts`: WebGL, reduced-motion, and mobile helpers.
-- `src/store/useStore.ts`: controls whether shared navigation/footer/CTA are hidden on the immersive home route.
+- `src/store/useStore.ts`: `isHome` flag. The NavBar shows on every route; the footer and floating WhatsApp button hide on the home route.
 
 ## Home-page interaction contract
 
-The home page is one `ScrollControls` journey. Its length is **derived**, not hard-coded: `createScrollLayout()` in `src/config/animationConfig.ts` builds `SCROLL_LAYOUT` from `PROJECTS.length`. Measured in pages (1 page = one viewport height):
+The home page is one `ScrollControls` journey. Its length is **derived**, not hard-coded: `createScrollLayout()` in `src/config/animationConfig.ts` builds `SCROLL_LAYOUT` from `CLIENT_PROJECTS.length`. Measured in pages (1 page = one viewport height):
 
-1. Brand/hero: pages `0–1`
-2. Principles: `1–2`
-3. Capabilities: `2–3`
-4. Selected-work transition ("Proof, not promises."): `3–4`
-5. Pinned project stage ("Choose a case study."): starts at `galleryStart` (4) and stays pinned for `pin` pages (one page of scroll per project step plus a short end dwell)
-6. Contact CTA: arrives as the released stage scrolls away (`ctaStart`)
+1. Intro/hero: page `0`
+2. How we work (principles): `1`
+3. Services: `2`
+4. Proof ("Proof, not promises."): `3`
+5. Pinned client-work stage ("Choose a case study."): starts at `galleryStart` (4) and stays pinned for `pin` pages (one page per project step plus a short end dwell), ending at `pinEnd`
+6. Products ("We build our own, too."): `productsStart` (`pinEnd + 1`)
+7. Contact CTA: `ctaStart` (`productsStart + 1`), the last page
 
-Adding or removing a project in `PROJECTS` lengthens or shortens the pinned stage automatically; `ANIMATION_CONFIG.sections.*` ranges are converted from page positions with `at()`.
+`CHAPTERS` lists each chapter's page for the desktop chapter rail and jump buttons. Only client work (`kind: 'client'`) rides the 3D gallery; products are a DOM section. Adding or removing a client project lengthens or shortens the pinned stage automatically; `ANIMATION_CONFIG.sections.*` ranges are converted from page positions with `at()`.
 
 `Home` owns `activeProjectId`. Both `Scene` and `HtmlOverlay` consume it. Scroll position is the source of truth for which project is focused:
 
@@ -88,6 +92,7 @@ Drei renders `<Scroll html>` into an `overflow: hidden` container and moves the 
 - Inside the scroll variant a page must be `h-full` (= the canvas height Drei scrolls by), never `h-screen`, or mobile browser toolbars make DOM and 3D drift apart. The static variant uses `h-screen` because it lives in normal document flow.
 - Native `scrollTop` maps onto the 0..1 offset over `scrollHeight - clientHeight`, which is one page longer than `pages - 1`. To jump to a position, convert through the offset (see `scrollToProject`), never `page * clientHeight`.
 - `useFrame`, `useThree` and `useScroll` work inside `<Scroll html>` because Drei forwards R3F's context into that root.
+- The layer lives in Drei's `overflow: hidden` wrapper (`scroll.fixed`). Focusing an off-screen element makes the browser scroll that wrapper and misalign DOM and canvas. `ScrollOverlay` resets it and jumps the real scroll to a resting point instead; keep that guard if you restructure the overlay, and never call `scrollIntoView` on elements inside the layer.
 
 ## Router boundary warning
 
@@ -114,10 +119,12 @@ Reuse `.editorial-panel`, `.eyebrow`, `.cta-pill`, and `.ghost-pill` before intr
 
 ## Data and routing invariants
 
-- `PROJECTS` in `src/constants.ts` is the single source of truth for the 3D gallery, work listing, and detail pages.
+- `PROJECTS` in `src/constants.ts` is the single source of truth for the 3D gallery (`CLIENT_PROJECTS`), the products section (`PRODUCTS`), work listing, detail pages, prerendered pages and sitemap.
+- Only list work LycanForge actually built (`kind: 'client'`) or owns (`kind: 'product'`), with an honest `status`. Do not invent testimonials, metrics or clients.
 - Every project must have a unique stable `id`; its detail URL is `/work/<id>`.
-- Projects can be added, removed or reordered freely: card positions and the pinned scroll length are derived from the index and `PROJECTS.length` (`getTrackLayout`, `createScrollLayout`).
-- Unknown project IDs currently fall back through `ProjectDetail`; preserve or improve that behavior deliberately.
+- Projects can be added, removed or reordered freely: card positions and the pinned scroll length are derived from the index and `CLIENT_PROJECTS.length` (`updateTrackLayout`, `createScrollLayout`).
+- Unknown project IDs redirect to `/work` from `ProjectDetail`; preserve or improve that behavior deliberately.
+- New routes need an entry in `PAGE_META` (`src/seo/meta.ts`) and in the prerender route list, or they ship without their own title and description.
 
 ## Accessibility and resilience
 

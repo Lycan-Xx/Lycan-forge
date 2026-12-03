@@ -7,7 +7,9 @@ import { useStore } from '../store/useStore';
 import { motion } from 'motion/react';
 import { canvasSupported, useReducedMotion } from '../utils/motionPreferences';
 import { ANIMATION_CONFIG, getOptimalDPR } from '../config/animationConfig';
-import { PROJECTS } from '../constants';
+import { CLIENT_PROJECTS } from '../constants';
+import { PAGE_META } from '../seo/meta';
+import Seo from '../components/seo/Seo';
 import { useNavigate } from 'react-router-dom';
 
 /**
@@ -50,10 +52,9 @@ function StaticLanding({
 }) {
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky via-bg-surface to-bg-base">
-      <p className="fixed right-4 top-4 z-10 rounded-full border border-bg-border bg-bg-base/90 px-3 py-2 text-xs text-text-secondary backdrop-blur-sm">
-        {message}
-      </p>
       <HtmlOverlay variant="static" activeProjectId={activeProjectId} onProjectActivate={onProjectActivate} />
+      {/* In flow at the end, not fixed: a fixed note would cover buttons on a phone. */}
+      <p className="px-5 pb-8 text-center text-xs text-text-muted md:px-10">{message}</p>
     </div>
   );
 }
@@ -67,7 +68,7 @@ export default function Home() {
   const [hasWebGL, setHasWebGL] = useState<boolean | null>(null);
   const [height, setHeight] = useState<string>('100vh');
   const prefersReduced = useReducedMotion();
-  const [activeProjectId, setActiveProjectId] = useState(PROJECTS[0].id);
+  const [activeProjectId, setActiveProjectId] = useState(CLIENT_PROJECTS[0].id);
   const activateProject = useCallback((projectId: string) => setActiveProjectId(projectId), []);
   const openProject = useCallback((projectId: string) => navigate(`/work/${projectId}`), [navigate]);
 
@@ -95,17 +96,22 @@ export default function Home() {
     return () => window.visualViewport?.removeEventListener('resize', handleResize);
   }, []);
 
+  const seo = <Seo {...PAGE_META.home} />;
+
   if (hasWebGL === null) {
-    return <div className="fixed inset-0 bg-bg-surface"><Loader /></div>;
+    return <div className="fixed inset-0 bg-bg-surface">{seo}<Loader /></div>;
   }
 
   if (!hasWebGL || prefersReduced) {
     return (
+      <>
+      {seo}
       <StaticLanding
         activeProjectId={activeProjectId}
         onProjectActivate={activateProject}
         message={prefersReduced ? 'Motion reduced by your browser preference' : 'Interactive canvas unavailable'}
       />
+      </>
     );
   }
 
@@ -117,6 +123,7 @@ export default function Home() {
       className="fixed inset-0 w-full overflow-hidden bg-gradient-to-b from-sky via-[#e8eedb] to-bg-base"
       style={{ height }}
     >
+      {seo}
       <Suspense fallback={<Loader />}>
         <Canvas
           camera={{ 

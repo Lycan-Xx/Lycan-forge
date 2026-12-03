@@ -2,18 +2,19 @@
  * Centralized animation configuration
  * Eliminates magic numbers and makes adjustments easier
  */
-import { PROJECTS } from '../constants';
+import { CLIENT_PROJECTS } from '../constants';
 
 /**
  * Scroll geometry, measured in "pages" (1 page = one viewport height of scrolling).
  *
- *   0 .. 4            hero, principles, capabilities, work transition (1 page each)
- *   galleryStart ..   the pinned project stage: one page of scroll per project step,
+ *   0 .. 4            hero, how we work, services, proof (1 page each)
+ *   galleryStart ..   the pinned client-work stage: one page of scroll per project step,
  *                     plus a short dwell on the last project before it releases
- *   ctaStart          "Ready to build?" arrives as the stage scrolls away
+ *   productsStart     "We build our own, too." (LycanForge products) arrives as the stage leaves
+ *   ctaStart          "Ready to build?" closes the journey
  *
- * Everything below is derived from the project count, so adding or removing a project
- * automatically lengthens or shortens the pinned stage and keeps the 3D scene synced.
+ * Everything below is derived from the client-project count, so adding or removing a
+ * project automatically lengthens or shortens the pinned stage and keeps the 3D scene synced.
  */
 export function createScrollLayout(projectCount: number) {
   const count = Math.max(projectCount, 1);
@@ -23,20 +24,35 @@ export function createScrollLayout(projectCount: number) {
   const pin = travel + endDwell; // total pages the stage stays pinned
   const galleryStart = leadPages;
   const pinEnd = galleryStart + pin;
-  const ctaStart = pinEnd + 1; // the released stage needs one page to scroll out
+  const productsStart = pinEnd + 1; // the released stage needs one page to scroll out
+  const ctaStart = productsStart + 1;
   return {
     count,
     travel,
     pin,
     galleryStart,
     pinEnd,
+    productsStart,
     ctaStart,
     sectionPages: 1 + pin, // height of the gallery section in pages
     pages: ctaStart + 1, // value for <ScrollControls pages>
   };
 }
 
-export const SCROLL_LAYOUT = createScrollLayout(PROJECTS.length);
+export const SCROLL_LAYOUT = createScrollLayout(CLIENT_PROJECTS.length);
+
+/** Chapters of the landing journey, used by the chapter rail and the hero shortcuts. */
+export const CHAPTERS = [
+  { id: 'intro', label: 'Intro', page: 0 },
+  { id: 'how-we-work', label: 'How we work', page: 1 },
+  { id: 'services', label: 'Services', page: 2 },
+  { id: 'proof', label: 'Proof', page: 3 },
+  { id: 'work', label: 'Client work', page: SCROLL_LAYOUT.galleryStart },
+  { id: 'products', label: 'Products', page: SCROLL_LAYOUT.productsStart },
+  { id: 'contact', label: 'Start a project', page: SCROLL_LAYOUT.ctaStart },
+] as const;
+
+export type ChapterId = (typeof CHAPTERS)[number]['id'];
 
 /** Convert a scroll position in pages to ScrollControls' 0..1 offset. */
 const at = (page: number) => page / (SCROLL_LAYOUT.pages - 1);
@@ -47,146 +63,34 @@ export const ANIMATION_CONFIG = {
     damping: 0.25,
     distance: 1,
   },
-  
+
   canvas: {
     camera: {
       position: [0, 0, 10] as [number, number, number],
       fov: 45,
     },
-    clearColor: '#050505',
   },
-  
-  particles: {
-    stars: {
-      mobile: 300,
-      tablet: 600,
-      desktop: 1000,
-      radius: 50,
-      depth: 50,
-      factor: 4,
-      saturation: 0,
-      speed: 0.5,
-    },
-    sparkles: {
-      count: 50,
-      scale: 20,
-      size: 1,
-      speed: 0.2,
-      opacity: 0.4,
-    },
-  },
-  
+
   sections: {
-    brand: {
-      start: at(0),
-      end: at(0.8),
-      speed: 0.005,
-      rotationSpeed: 0.005,
-    },
-    values: {
-      start: at(0.8),
-      end: at(1.7),
-      floatSpeed: 1.5,
-      floatIntensity: 2,
-    },
-    services: {
-      start: at(1.7),
-      end: at(2.6),
-      speed: 2,
-    },
-    portfolio: {
-      start: at(2.6),
-      end: at(3.3),
-      speed: 1,
-    },
+    /** Camera parallax is disabled while the project stage is on screen. */
     gallery: {
       start: at(3.3),
-      end: at(SCROLL_LAYOUT.ctaStart),
-    },
-    cta: {
-      start: at(SCROLL_LAYOUT.pinEnd + 0.5),
-      end: 1.0,
-    },
-  },
-  
-  camera: {
-    parallaxMultiplier: 2,
-    parallaxLerpSpeed: 0.05,
-    maxX: 3,
-    maxY: 2,
-  },
-  
-  lighting: {
-    ambient: { intensity: 0.1 },
-    directional1: { 
-      position: [10, 10, 5] as [number, number, number], 
-      intensity: 2, 
-      color: '#22112e'
-    },
-    directional2: { 
-      position: [-10, 0, -5] as [number, number, number], 
-      intensity: 1, 
-      color: '#4f46e5' 
-    },
-    point: { 
-      position: [0, -2, -5] as [number, number, number], 
-      intensity: 2, 
-      color: '#ffffff', 
-      distance: 10 
-    },
-  },
-  
-  galleryLighting: {
-    ambient: { intensity: 0.6, color: '#ffffff' },
-    key: {
-      position: [0, 0, 10] as [number, number, number],
-      intensity: 0.8,
-      color: '#ffffff'
-    },
-    fill: {
-      position: [5, 5, 5] as [number, number, number],
-      intensity: 0.3,
-      color: '#f0f0ff'
+      end: at(SCROLL_LAYOUT.pinEnd + 1),
     },
   },
 };
-
-/**
- * Get adaptive particle count based on device
- */
-export function getParticleCount() {
-  if (typeof window === 'undefined') return ANIMATION_CONFIG.particles.stars.desktop;
-  
-  const width = window.innerWidth;
-  if (width < 640) return ANIMATION_CONFIG.particles.stars.mobile;
-  if (width < 1024) return ANIMATION_CONFIG.particles.stars.tablet;
-  return ANIMATION_CONFIG.particles.stars.desktop;
-}
 
 /**
  * Get optimal device pixel ratio
  */
 export function getOptimalDPR() {
   if (typeof window === 'undefined') return 1;
-  
+
   const dpr = window.devicePixelRatio;
   if (dpr >= 3) return 2; // cap 3x+ at 2x for performance
   if (dpr >= 2) return Math.min(dpr, 2);
   return 1;
 }
-
-/**
- * Easing functions for smooth animations
- */
-export const EASING = {
-  linear: (t: number) => t,
-  easeInQuad: (t: number) => t * t,
-  easeOutQuad: (t: number) => t * (2 - t),
-  easeInOutQuad: (t: number) => t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t,
-  easeInCubic: (t: number) => t * t * t,
-  easeOutCubic: (t: number) => (--t) * t * t + 1,
-  easeInOutCubic: (t: number) => t < 0.5 ? 4 * t * t * t : (t - 1) * (2 * (t - 2)) * (2 * (t - 2)) + 1,
-};
 
 /**
  * Helper to get progress within a section

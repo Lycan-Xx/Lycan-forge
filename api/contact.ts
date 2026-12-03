@@ -96,6 +96,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const needs = text(body.needs, LIMITS.choice) || 'Not specified';
   const budget = text(body.budget, LIMITS.choice) || 'Not specified';
   const timeline = text(body.timeline, LIMITS.choice) || 'Not specified';
+  // Where the visitor started (e.g. "Came from the ABKHD Store case study"); optional.
+  const context = oneLine(text(body.context, LIMITS.choice));
 
   if (!name || !EMAIL_PATTERN.test(email) || message.length < 5) {
     return res.status(400).json({ ok: false, error: 'invalid_input' });
@@ -124,6 +126,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     `- Looking to build: ${needs}`,
     `- Budget: ${budget}`,
     `- Timeline: ${timeline}`,
+    ...(context ? [`- Context: ${context}`] : []),
     '',
     'Message',
     message,
@@ -136,7 +139,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 <h2 style="margin:0 0 12px">New project enquiry</h2>
 <table style="border-collapse:collapse">
 ${row('Name', name)}${row('Email', email)}${row('Phone', phone || 'Not provided')}
-${row('Building', needs)}${row('Budget', budget)}${row('Timeline', timeline)}
+${row('Building', needs)}${row('Budget', budget)}${row('Timeline', timeline)}${context ? row('Context', context) : ''}
 </table>
 <h3 style="margin:20px 0 6px">Message</h3>
 <p style="white-space:pre-wrap;margin:0">${escapeHtml(message)}</p>

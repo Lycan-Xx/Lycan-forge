@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Icon } from '@iconify/react';
 import { cn } from '../../lib/utils';
@@ -14,61 +14,62 @@ interface ServiceRowProps {
     included: string[];
     rightForYou: string;
   };
+  expanded: boolean;
+  onToggle: () => void;
 }
 
-export default function ServiceRow({ service }: ServiceRowProps) {
-  const [isExpanded, setIsExpanded] = useState(false);
+/** Contact-form option each service pre-selects (see `steps` in pages/Contact.tsx). */
+const CONTACT_OPTION: Record<string, string> = { '01': 'web', '02': 'wa', '03': 'sms', '04': 'maint' };
+
+export default function ServiceRow({ service, expanded, onToggle }: ServiceRowProps) {
+  const panelId = useId();
 
   return (
-    <div 
-      className={cn(
-        "border-b border-bg-border hover:bg-bg-raised transition-colors group",
-        isExpanded && "bg-bg-raised"
-      )}
-      onMouseEnter={() => setIsExpanded(true)}
-      onMouseLeave={() => setIsExpanded(false)}
-    >
-      <div className="max-w-[1180px] mx-auto px-6 py-10 flex flex-col md:flex-row md:items-center gap-8 cursor-pointer">
-        <div className="flex items-center gap-8 md:w-1/2">
-          <span className={cn(
-            "font-mono text-xs text-accent transition-all duration-400",
-            isExpanded ? "scale-110 opacity-100" : "opacity-60"
-          )}>
-            {service.number}
+    <div className={cn('border-b border-bg-border transition-colors', expanded ? 'bg-bg-raised' : 'hover:bg-bg-raised/60')}>
+      <h3>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          className="mx-auto flex w-full max-w-[1180px] flex-col gap-4 px-6 py-8 text-left md:flex-row md:items-center md:gap-8 md:py-10"
+        >
+          <span className="flex items-center gap-6 md:w-1/2 md:gap-8">
+            <span className={cn('text-xs text-accent transition-opacity', expanded ? 'opacity-100' : 'opacity-60')}>{service.number}</span>
+            <span className="font-display text-xl text-text-primary md:text-2xl">{service.name}</span>
           </span>
-          <h3 className="text-xl md:text-2xl text-text-primary font-display">
-            {service.name}
-          </h3>
-        </div>
-        
-        <div className="flex-grow flex items-center justify-between">
-          <div className="w-[1px] h-px bg-bg-border hidden md:block flex-grow mr-8" />
-          <span className="font-mono text-[11px] text-text-muted uppercase tracking-widest bg-bg-border rounded-full px-3 py-1 shrink-0">
-            {service.tag}
+          <span className="flex flex-grow items-center justify-between gap-4">
+            <span className="mr-8 hidden h-px flex-grow bg-bg-border md:block" />
+            <span className="shrink-0 rounded-full bg-bg-border px-3 py-1 text-[11px] uppercase tracking-widest text-text-muted">{service.tag}</span>
+            <Icon
+              icon="material-symbols:expand-more-rounded"
+              className={cn('h-6 w-6 shrink-0 text-text-secondary transition-transform', expanded && 'rotate-180')}
+              aria-hidden="true"
+            />
           </span>
-        </div>
-      </div>
+        </button>
+      </h3>
 
-      <AnimatePresence>
-        {isExpanded && (
+      <AnimatePresence initial={false}>
+        {expanded && (
           <motion.div
+            id={panelId}
             initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
+            animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
             className="overflow-hidden"
           >
-            <div className="max-w-[1180px] mx-auto px-6 pb-12 grid grid-cols-1 md:grid-cols-2 gap-12 pt-4">
+            <div className="mx-auto grid max-w-[1180px] grid-cols-1 gap-10 px-6 pb-12 pt-2 md:grid-cols-2 md:gap-12">
               <div className="space-y-6">
-                <p className="text-text-secondary leading-relaxed">
-                  {service.description}
-                </p>
-                <div className="space-y-2">
-                  <p className="text-xs font-mono text-text-muted uppercase">What's included:</p>
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-sm text-text-secondary">
-                    {service.included.map((item, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <span className="text-accent">•</span>
+                <p className="text-lg leading-snug text-text-primary">{service.headline}</p>
+                <p className="leading-relaxed text-text-secondary">{service.description}</p>
+                <div className="space-y-3">
+                  <p className="eyebrow">What’s included</p>
+                  <ul className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm text-text-secondary sm:grid-cols-2">
+                    {service.included.map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <span className="text-accent" aria-hidden="true">•</span>
                         {item}
                       </li>
                     ))}
@@ -76,21 +77,17 @@ export default function ServiceRow({ service }: ServiceRowProps) {
                 </div>
               </div>
 
-              <div className="md:pl-12 flex flex-col justify-between">
-                <div className="space-y-4">
-                  <p className="text-xs font-mono text-text-muted uppercase">Right for you if:</p>
-                  <p className="text-sm text-text-secondary italic">
-                    "{service.rightForYou}"
-                  </p>
+              <div className="flex flex-col justify-between gap-8 md:pl-12">
+                <div className="space-y-3">
+                  <p className="eyebrow">Right for you if</p>
+                  <p className="text-sm italic leading-relaxed text-text-secondary">“{service.rightForYou}”</p>
                 </div>
-                <div className="pt-8">
-                  <Link 
-                    to="/contact" 
-                    className="inline-flex items-center gap-2 text-accent text-sm font-medium hover:gap-4 transition-all"
-                  >
-                    Start this project <Icon icon="material-symbols:chevron-right-rounded" className="w-5 h-5" />
-                  </Link>
-                </div>
+                <Link
+                  to={`/contact?service=${CONTACT_OPTION[service.number] ?? 'unknown'}`}
+                  className="cta-pill inline-flex items-center justify-between gap-2 self-start text-sm"
+                >
+                  Start this project <Icon icon="material-symbols:chevron-right-rounded" className="h-5 w-5" aria-hidden="true" />
+                </Link>
               </div>
             </div>
           </motion.div>
